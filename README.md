@@ -1,0 +1,33 @@
+# 乐铺XR · 头显版（PICO 空间购物店）
+
+在 PICO 头显里开的 VR 小店：人偶站在你面前，头上挂价签，右前方是商品信息卡，
+手机上那一套「闲鱼 / B站小店」的卖货入口都在卡片里，点一下就能开网页去下单。
+
+## 这是什么
+
+- 平台：PICO OS 6.x（Android 16），包名 `com.itemshop.app`，应用名「乐铺XR」
+- 空间模式：Stage（纯空间，不要窗口底板），人偶站在真实房间里
+- 模型：VRM 1.0（可掰关节、手放下来的休息姿势），另有 glb/obj/fbx/ply/泼溅格式支持
+- 商品来自你的店：开店时把 `shop.json`（店名、闲鱼链接、B站链接）和 `catalog.json`（商品清单）
+  放在 `/sdcard/Android/data/com.itemshop.app/files/shop/`，模型放同目录
+
+## 主要能力
+
+- 「进别人的店」：局域网自动发现同网小店、IPv6 直连、以及带 https 公网隧道的房间（名字带「· 公网」）
+- 商品卡片：上一件 / 下一件、改价、改这件自己的闲鱼链接、加购、语音留言
+- 手持把玩：抓住人偶可以放大缩小、翻转
+- 网页面板：内嵌可登录的闲鱼页面，可上下滚动、可前后移动
+
+## 编译
+
+需要 JDK 21 + Android SDK（compileSdk 35）。PICO 的 Spatial SDK 用本地 aar，按 `local.properties` 指向你的 SDK 路径：
+
+```
+gradlew.bat assembleDebug
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+## 和电脑端的关系
+
+电脑端「乐铺PC」当主机时，头显点「进别人的店」会看到 `店名 · 电脑 · 公网` 的房间，点进去就拉取电脑上的商品。
+电脑端在另一个仓库：`lepu-pc`。

@@ -1,0 +1,2 @@
+# 复制成 local.properties 后按本机路径改（这个文件不进仓库）
+sdk.dir=C\:\\Users\\Administrator\\AppData\\Local\\Android\\Sdk

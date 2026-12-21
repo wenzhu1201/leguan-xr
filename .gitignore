@@ -1,0 +1,26 @@
+# 构建产物
+.gradle/
+.kotlin/
+build/
+app/build/
+build-cache/
+captures/
+.idea/
+local.properties
+*.apk
+*.aab
+
+# 素材与临时文件（不进仓库，仓库只放源码）
+assets/
+vrm_stage/
+shots/
+pc-host/
+_cat*.json
+_patch_*.py
+_stage_*.py
+_mk_*.py
+_replay*.py
+_fix_rot.py
+splattest.ply
+*.log
+*.err
