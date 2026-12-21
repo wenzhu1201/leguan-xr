@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.pico.spatial.core.container.SpatialViewContent
@@ -927,6 +929,7 @@ fun ShopWindow() {
 
     // ---- Stage 模式：全部改成 3D 浮板，没有窗口底板/地面 ----
     var popEntity by remember { mutableStateOf<Entity?>(null) }
+    var webEntity by remember { mutableStateOf<Entity?>(null) }
 
     // 右侧信息卡：一块 3D 浮板，浮在模型右前方
     // 面板排版密度：用第一次量到的像素宽度反推，保证内容始终按 460dp 宽排版
@@ -1534,6 +1537,91 @@ fun ShopWindow() {
         }
     }
 
+    // 闲鱼 / B站网页面板：严格 9:16（宽 0.45m × 高 0.80m），像一台真手机
+    val webPanel = com.pico.spatial.ui.foundation.content.attachmentPanelComponent(
+        size = com.pico.spatial.ui.foundation.content.panelSize(0.45f, 0.80f),
+    ) {
+        val outerW = LocalDensity.current
+        CompositionLocalProvider(
+            // 提高密度，让网页按「约 390dp 宽的手机」排版，字看起来像真机而不是平板
+            LocalDensity provides Density((if (panelDensity > 0.1f) panelDensity else 2f) * 1.32f, outerW.fontScale),
+        ) {
+            val cur = webUrl
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xF00A0F16), RoundedCornerShape(30.dp))
+                    .padding(5.dp),
+            ) {
+                if (cur != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(Color.White),
+                    ) {
+                        AndroidView(
+                            factory = { c ->
+                                android.webkit.WebView(c).apply {
+                                    webViewRef = this
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.useWideViewPort = false
+                                    settings.loadWithOverviewMode = false
+                                    settings.setSupportZoom(true)
+                                    settings.builtInZoomControls = false
+                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    setBackgroundColor(0xFFFFFFFF.toInt())
+                                    // 3D 浮板是纹理渲染，WebView 必须走软件层，否则白屏
+                                    setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+                                    webViewClient = android.webkit.WebViewClient()
+                                    loadUrl(cur)
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        // 悬浮工具条：像手机的顶部状态栏，不占页面高度
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .background(Color(0x99000000), RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            @androidx.compose.runtime.Composable
+                            fun mini(label2: String, w: Dp = 44.dp, onTap: () -> Unit) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(w)
+                                        .height(40.dp)
+                                        .background(Color(0xFF1E2A38), RoundedCornerShape(11.dp))
+                                        .clickable { onTap() },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText(
+                                        text = label2,
+                                        style = TextStyle(color = Color(0xFFE8F3FF), fontSize = 16.sp),
+                                    )
+                                }
+                            }
+                            mini("▲") { webViewRef?.scrollBy(0, -420) }
+                            mini("▼") { webViewRef?.scrollBy(0, 420) }
+                            mini("近") { popZ -= 0.12f }
+                            mini("远") { popZ += 0.12f }
+                            mini("大") { popScale = (popScale * 1.12f).coerceIn(0.5f, 2f) }
+                            mini("小") { popScale = (popScale * 0.89f).coerceIn(0.5f, 2f) }
+                            Box(modifier = Modifier.weight(1f)) {}
+                            mini("×", 48.dp) { webUrl = null }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
     // 改价 / 添加商品 / 闲鱼网页：共用一块 3D 浮板，用不到就挪到看不见的地方
     val popupPanel = com.pico.spatial.ui.foundation.content.attachmentPanelComponent(
         size = com.pico.spatial.ui.foundation.content.panelSize(0.52f, 0.80f),
@@ -1660,103 +1748,32 @@ fun ShopWindow() {
         }
     }
 
-    val cur = webUrl
-    if (cur != null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x00000000))
-                .padding(16.dp),
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(bottom = 14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BasicText(
-                        text = if (cur.contains("goofish")) "闲鱼店铺" else "B站小店",
-                        style = TextStyle(color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(
-                        modifier = Modifier.size(44.dp).background(Color(0xFF23303F), RoundedCornerShape(12.dp))
-                            .clickable { webViewRef?.scrollBy(0, -420) },
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText(text = "▲", style = TextStyle(color = Color(0xFF8CF0CE), fontSize = 20.sp)) }
-                    Box(
-                        modifier = Modifier.size(44.dp).background(Color(0xFF23303F), RoundedCornerShape(12.dp))
-                            .clickable { webViewRef?.scrollBy(0, 420) },
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText(text = "▼", style = TextStyle(color = Color(0xFF8CF0CE), fontSize = 20.sp)) }
-                    Box(
-                        modifier = Modifier.size(44.dp).background(Color(0xFF23303F), RoundedCornerShape(12.dp))
-                            .clickable { popZ -= 0.12f },
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText(text = "近", style = TextStyle(color = Color(0xFFDCE6F2), fontSize = 18.sp)) }
-                    Box(
-                        modifier = Modifier.size(44.dp).background(Color(0xFF23303F), RoundedCornerShape(12.dp))
-                            .clickable { popZ += 0.12f },
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText(text = "远", style = TextStyle(color = Color(0xFFDCE6F2), fontSize = 18.sp)) }
-                    Box(
-                        modifier = Modifier.size(44.dp).background(Color(0xFF23303F), RoundedCornerShape(12.dp))
-                            .clickable { popScale = (popScale * 1.12f).coerceIn(0.5f, 2f) },
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText(text = "大", style = TextStyle(color = Color(0xFFDCE6F2), fontSize = 18.sp)) }
-                    Box(
-                        modifier = Modifier.size(44.dp).background(Color(0xFF23303F), RoundedCornerShape(12.dp))
-                            .clickable { popScale = (popScale * 0.89f).coerceIn(0.5f, 2f) },
-                        contentAlignment = Alignment.Center,
-                    ) { BasicText(text = "小", style = TextStyle(color = Color(0xFFDCE6F2), fontSize = 18.sp)) }
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .background(Color(0xFF23303F), RoundedCornerShape(26.dp))
-                            .clickable { webUrl = null },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(text = "×", style = TextStyle(color = Color(0xFFDCE6F2), fontSize = 30.sp))
-                    }
-                }
-                AndroidView(
-                    factory = { c ->
-                        android.webkit.WebView(c).apply {
-                            webViewRef = this
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.useWideViewPort = true
-                            settings.loadWithOverviewMode = true
-                            settings.setSupportZoom(true)
-                            settings.builtInZoomControls = false
-                            settings.mediaPlaybackRequiresUserGesture = false
-                            setBackgroundColor(0xFFFFFFFF.toInt())
-                            // 关键：3D 浮板内部是纹理渲染，WebView 默认走 Surface 会白屏，强制软件层
-                            setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
-                            webViewClient = android.webkit.WebViewClient()
-                            loadUrl(cur)
-                            setInitialScale(145)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .background(Color.White, RoundedCornerShape(14.dp)),
-                )
-            }
-        }
-    }
         }
         }
     }
 
     // 有弹窗就把它挪到眼前，没有就藏到脚下
-    LaunchedEffect(priceEdit, showAdd, webUrl, popX, popY, popZ, popScale, popEntity) {
-        val on = priceEdit != null || showAdd || webUrl != null
+    // 手机面板 / 弹窗：开哪个挪哪个到眼前，没开就藏到脚下
+    LaunchedEffect(priceEdit, showAdd, webUrl, popX, popY, popZ, popScale, popEntity, webEntity) {
+        val editOn = priceEdit != null || showAdd
         val webOn = webUrl != null
-        val pop = popEntity?.components?.get(TransformComponent::class.java)
-        if (on) { pop?.setPosition(Vector3(popX, popY, popZ)); pop?.scaleVector = Vector3(popScale) }
-        else pop?.setPosition(Vector3(0f, -3.60f, -0.70f))
-        Log.i(TAG, if (on) "弹窗浮板：显示" else "弹窗浮板：藏起")
+        popEntity?.components?.get(TransformComponent::class.java)?.let { t ->
+            if (editOn) {
+                t.setPosition(Vector3(popX, popY, popZ))
+                t.scaleVector = Vector3(popScale)
+            } else {
+                t.setPosition(Vector3(0f, -3.60f, -0.70f))
+            }
+        }
+        webEntity?.components?.get(TransformComponent::class.java)?.let { t ->
+            if (webOn) {
+                t.setPosition(Vector3(popX, popY, popZ))
+                t.scaleVector = Vector3(popScale)
+            } else {
+                t.setPosition(Vector3(0f, -3.80f, -0.70f))
+            }
+        }
+        Log.i(TAG, if (webOn) "手机面板：显示" else if (editOn) "弹窗浮板：显示" else "面板：全部藏起")
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1954,6 +1971,15 @@ fun ShopWindow() {
                         )
                         content.addEntity(popE)
                         popEntity = popE
+                        val webE = Entity()
+                        webE.components.set(webPanel)
+                        webE.components.set(
+                            TransformComponent().apply {
+                                setPosition(Vector3(0f, -3.80f, -0.70f))
+                            },
+                        )
+                        content.addEntity(webE)
+                        webEntity = webE
                         Log.i(TAG, "3D 浮板就绪：信息卡 + 弹窗板")
                     }.onFailure { Log.w(TAG, "浮板挂载失败: ${it.message}") }
                     signTv = buildPod(context, content, group, shopName)
