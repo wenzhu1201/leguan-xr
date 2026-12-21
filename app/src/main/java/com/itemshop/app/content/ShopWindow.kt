@@ -7,6 +7,8 @@ import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -888,14 +890,67 @@ fun ShopWindow() {
     var popY by remember { mutableStateOf(0.96f) }
     var popZ by remember { mutableStateOf(-1.12f) }
     var popScale by remember { mutableStateOf(1f) }
+    // 手机面板（闲鱼/B站）自己一套位置，由手/手柄直接拖着走
+    val webHomeX = -0.62f; val webHomeY = 0.92f; val webHomeZ = -1.05f
+    var webX by remember { mutableStateOf(webHomeX) }
+    var webY by remember { mutableStateOf(webHomeY) }
+    var webZ by remember { mutableStateOf(webHomeZ) }
+    var webScale by remember { mutableStateOf(1f) }
+    var webYaw by remember { mutableStateOf(0f) }
+    // 头显位姿：用来把手机面板直接放到你眼前、正对着你
+    val hmdProv = remember { com.pico.spatial.tracking.hmd.HMDTrackingProvider() }
+    val hmdRef = remember {
+        java.util.concurrent.atomic.AtomicReference<com.pico.spatial.tracking.hmd.HMDPose?>(null)
+    }
+    LaunchedEffect(Unit) {
+        runCatching {
+            hmdProv.start()
+            hmdProv.dataFlow.collect {
+                if (hmdRef.get() == null) {
+                    Log.i(TAG, "头显位姿就绪: ${it.hmdPose.position}")
+                }
+                hmdRef.set(it.hmdPose)
+            }
+        }.onFailure { Log.w(TAG, "头显位姿不可用: ${it.message}") }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { runCatching { hmdProv.stop() } }
+    }
+
+    // 把手机面板摆到你正前方 1.05m、略偏左，并正对你（不再歪着看）
+    fun snapWebToFront() {
+        val p = hmdRef.get() ?: run {
+            Log.w(TAG, "拿不到头显位姿，用默认位置")
+            return
+        }
+        val eu = p.rotation.toEulerAngles()
+        val yaw = Math.toRadians(eu.yaw.toDouble())
+        val d = 1.28f
+        val fx = (-kotlin.math.sin(yaw)).toFloat()
+        val fz = (-kotlin.math.cos(yaw)).toFloat()
+        val rx = kotlin.math.cos(yaw).toFloat()
+        val rz = (-kotlin.math.sin(yaw)).toFloat()
+        // 正前方 1.02m，再往左挪 0.10m，比眼睛低一点点
+        webX = p.position.x + fx * d - rx * 0.10f
+        webZ = p.position.z + fz * d - rz * 0.10f
+        webY = p.position.y - 0.04f
+        webYaw = Math.toDegrees(
+            kotlin.math.atan2((p.position.x - webX).toDouble(), (p.position.z - webZ).toDouble())
+        ).toFloat()
+        Log.i(TAG, "手机面板摆到眼前: head=(${p.position.x},${p.position.y},${p.position.z}) yaw=${eu.yaw} -> (${webX},${webY},${webZ}) yaw=$webYaw")
+    }
 
     fun openXianyu(link: String) {
         val u = link.ifBlank { (if (visiting) guestXy else linkXy) }
+        snapWebToFront()
+        webScale = 1f
         webUrl = u.ifBlank { "https://www.goofish.com/personal?userId=49376208" }
     }
 
     fun openBili() {
         val u = if (visiting) guestBl else linkBl
+        snapWebToFront()
+        webScale = 1f
         webUrl = u.ifBlank { "https://mall.bilibili.com/neul-next/detailshop/index.html?smallShopMid=2536961&page=detailshop_detail&noTitleBar=1&outsideMall=yes" }
     }
 
@@ -926,6 +981,18 @@ fun ShopWindow() {
     }
 
     LaunchedEffect(shopName, linkXy, linkBl) { writeShopJson() }
+
+    // 调试用：adb am start --es openweb <网址> 可以直接把手机面板打开（平时不影响）
+    LaunchedEffect(Unit) {
+        val act = context as? android.app.Activity
+        val w = act?.intent?.getStringExtra("openweb")
+        if (!w.isNullOrBlank()) {
+            kotlinx.coroutines.delay(1800)   // 等头显位姿就绪
+            snapWebToFront()
+            webUrl = w
+            Log.i(TAG, "调试：直接打开网页面板 $w")
+        }
+    }
 
     // ---- Stage 模式：全部改成 3D 浮板，没有窗口底板/地面 ----
     var popEntity by remember { mutableStateOf<Entity?>(null) }
@@ -1537,7 +1604,7 @@ fun ShopWindow() {
         }
     }
 
-    // 闲鱼 / B站网页面板：严格 9:16（宽 0.45m × 高 0.80m），像一台真手机
+    // 闲鱼 / B站网页面板：屏幕严格 9:16（0.45m × 0.80m），外面留一圈深色机身，像一台真手机
     val webPanel = com.pico.spatial.ui.foundation.content.attachmentPanelComponent(
         size = com.pico.spatial.ui.foundation.content.panelSize(0.45f, 0.80f),
     ) {
@@ -1547,12 +1614,18 @@ fun ShopWindow() {
             LocalDensity provides Density((if (panelDensity > 0.1f) panelDensity else 2f) * 1.32f, outerW.fontScale),
         ) {
             val cur = webUrl
+            // 屏幕本体：死守 9:16 —— 不管面板被拉成多宽多高，显示区永远是竖手机
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xF00A0F16), RoundedCornerShape(30.dp))
-                    .padding(5.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(9f / 16f)
+                        .background(Color(0xF00A0F16), RoundedCornerShape(30.dp))
+                        .padding(6.dp),
+                ) {
                 if (cur != null) {
                     Box(
                         modifier = Modifier
@@ -1580,42 +1653,54 @@ fun ShopWindow() {
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        // 悬浮工具条：像手机的顶部状态栏，不占页面高度
+                        // 悬浮工具条：像手机的顶部状态栏，不占页面高度；整条按住就能拖着手机走
                         Row(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()
-                                .background(Color(0x99000000), RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                .background(Color(0xB3000000), RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp))
+                                // 双击这条工具条 = 把手机重新摆到你正前方
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onDoubleTap = { snapWebToFront() },
+                                    )
+                                }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             @androidx.compose.runtime.Composable
-                            fun mini(label2: String, w: Dp = 44.dp, onTap: () -> Unit) {
+                            fun mini(label2: String, w: Dp = 38.dp, onTap: () -> Unit) {
                                 Box(
                                     modifier = Modifier
                                         .width(w)
-                                        .height(40.dp)
+                                        .height(38.dp)
                                         .background(Color(0xFF1E2A38), RoundedCornerShape(11.dp))
                                         .clickable { onTap() },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     BasicText(
                                         text = label2,
-                                        style = TextStyle(color = Color(0xFFE8F3FF), fontSize = 16.sp),
+                                        style = TextStyle(color = Color(0xFFE8F3FF), fontSize = 15.sp),
                                     )
                                 }
                             }
                             mini("▲") { webViewRef?.scrollBy(0, -420) }
                             mini("▼") { webViewRef?.scrollBy(0, 420) }
-                            mini("近") { popZ -= 0.12f }
-                            mini("远") { popZ += 0.12f }
-                            mini("大") { popScale = (popScale * 1.12f).coerceIn(0.5f, 2f) }
-                            mini("小") { popScale = (popScale * 0.89f).coerceIn(0.5f, 2f) }
-                            Box(modifier = Modifier.weight(1f)) {}
-                            mini("×", 48.dp) { webUrl = null }
+                            mini("近") { webZ -= 0.10f }
+                            mini("远") { webZ += 0.10f }
+                            mini("大") { webScale = (webScale * 1.12f).coerceIn(0.45f, 2.2f) }
+                            mini("小") { webScale = (webScale * 0.89f).coerceIn(0.45f, 2.2f) }
+                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                BasicText(
+                                    text = "✥ 拖",
+                                    style = TextStyle(color = Color(0x99E8F3FF), fontSize = 13.sp),
+                                )
+                            }
+                            mini("×", 42.dp) { webUrl = null }
                         }
                     }
+                }
                 }
             }
         }
@@ -1754,7 +1839,7 @@ fun ShopWindow() {
 
     // 有弹窗就把它挪到眼前，没有就藏到脚下
     // 手机面板 / 弹窗：开哪个挪哪个到眼前，没开就藏到脚下
-    LaunchedEffect(priceEdit, showAdd, webUrl, popX, popY, popZ, popScale, popEntity, webEntity) {
+    LaunchedEffect(priceEdit, showAdd, webUrl, popX, popY, popZ, popScale, webX, webY, webZ, webScale, webYaw, popEntity, webEntity) {
         val editOn = priceEdit != null || showAdd
         val webOn = webUrl != null
         popEntity?.components?.get(TransformComponent::class.java)?.let { t ->
@@ -1767,13 +1852,14 @@ fun ShopWindow() {
         }
         webEntity?.components?.get(TransformComponent::class.java)?.let { t ->
             if (webOn) {
-                t.setPosition(Vector3(popX, popY, popZ))
-                t.scaleVector = Vector3(popScale)
+                t.setPosition(Vector3(webX, webY, webZ))
+                t.setEulerAngles(EulerAngles(0f, webYaw, 0f))
+                t.scaleVector = Vector3(webScale)
             } else {
                 t.setPosition(Vector3(0f, -3.80f, -0.70f))
             }
         }
-        Log.i(TAG, if (webOn) "手机面板：显示" else if (editOn) "弹窗浮板：显示" else "面板：全部藏起")
+        Log.i(TAG, if (webOn) "手机面板：显示 (${webX}, ${webY}, ${webZ}) x${webScale}" else if (editOn) "弹窗浮板：显示" else "面板：全部藏起")
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1809,6 +1895,16 @@ fun ShopWindow() {
                         detectSpatialDragGesture(context) { value ->
                             // 抓住网页/弹窗浮板本身：拖它（不改模型）
                             val hitP = value.targetEntity
+                            if (hitP != null && webEntity != null && hitP === webEntity) {
+                                val dxw = with(density) { converter.dpToLength(value.dragAmount.x.toDp(), LengthUnit.Meters) }
+                                val dyw = with(density) { converter.dpToLength(value.dragAmount.y.toDp(), LengthUnit.Meters) }
+                                val dzw = with(density) { converter.dpToLength(value.dragAmount.z.toDp(), LengthUnit.Meters) }
+                                webX += dxw / webScale
+                                webY -= dyw / webScale
+                                webZ += dzw
+                                Log.i(TAG, "抓手机面板 -> (${webX}, ${webY}, ${webZ})")
+                                return@detectSpatialDragGesture
+                            }
                             if (hitP != null && popEntity != null && hitP === popEntity) {
                                 val ddp = value.dragAmount
                                 val mx = with(density) { converter.dpToLength(ddp.x.toDp(), LengthUnit.Meters) }
