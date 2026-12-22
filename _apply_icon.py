@@ -7,7 +7,7 @@ TMP = os.environ["TEMP"]
 SRC_URL = "https://aka.doubaocdn.com/s/bnSqR73nV0"
 RAW = os.path.join(TMP, "lepu_icon_src.png")
 
-PC = r"D:\soft\AI_soft\自制软件\虚拟店铺-店主端"
+PC = r"D:\soft\AI_soft\乐铺 软件\乐铺PC-电脑版"
 SHOW = os.path.join(PC, "展示图")
 RES = r"C:\Users\Administrator\DoubaoWork\chats\2026-12-15\new-chat-3\ItemShop\app\src\main\res"
 
