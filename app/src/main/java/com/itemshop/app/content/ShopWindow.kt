@@ -260,7 +260,7 @@ private const val PRICE_LABEL_Y = 1.20f
 private const val PERSON_H = 1.66f
 // 人形会往前走做动作（VRM 自带动画）：放大到实际大小时先往后退这么多米，
 // 保证整套动作演完也不叠到人身上、不会挡住视线
-private const val PERSON_BACK = 0.90f
+private const val PERSON_BACK = 1.30f
 
 /** 扁模型（整盘套餐、托盘这类）踩在台面太靠下，统一往上抬这么多，抬到视平线附近 */
 private const val FLAT_LIFT = 0.30f
@@ -1221,18 +1221,15 @@ fun ShopWindow() {
             var nx = if (isFood) sp[0] else a[0] + (sp[0] - a[0]) * k + sideX
             var nz = if (isFood) sp[2] else a[1] + (sp[2] - a[1]) * k + sideZ
             if (on && humanoid) {
-                // 放成人等高的时候必须站到「你正前方居中」，不能原地放大——
+                // 放成人等高的时候必须站到「店中央、你正前方」，不能原地放大——
                 // 服装那两件预览时排在左边半格，原地放大就变成站在你左边侧身，看着是"躲一边去了"
+                // 横向固定用店铺中轴 x=0：以前是照你站位/朝向算的，你坐在房间原点右边 0.5 米，
+                // 人形就跟着落到右前方（真机日志实测 x=+0.51），在你眼里就是「躲到右边去了」。
+                // 纵向只按店铺纵深往你前方推，不再跟着你偏头旋转，免得点按钮时头一歪人也偏到一侧。
                 val p0 = hmdRef.get()
-                if (p0 != null) {
-                    val hy = Math.toRadians(p0.rotation.toEulerAngles().yaw.toDouble())
-                    val back = PERSON_BACK + backAdj
-                    nx = p0.position.x - kotlin.math.sin(hy).toFloat() * back
-                    nz = p0.position.z - kotlin.math.cos(hy).toFloat() * back
-                } else {
-                    nx = 0f
-                    nz = -1.0f - backAdj
-                }
+                val back = PERSON_BACK + backAdj
+                nx = 0f
+                nz = if (p0 != null) p0.position.z - back else -1.0f - backAdj
             }
             tc.setPosition(Vector3(nx, yNow, nz))
             tc.scaleVector = Vector3(sp[3] * k, sp[4] * k, sp[5] * k)
@@ -2573,7 +2570,8 @@ fun ShopWindow() {
     }
 
     fun openXianyu(link: String) {
-        val u = link.ifBlank { (if (visiting) guestXy else linkXy) }.ifBlank { "https://www.goofish.com/personal?userId=49376208" }
+        // 兜底只跳闲鱼首页：不写死任何人的 userId（个人店铺地址不外露）
+        val u = link.ifBlank { (if (visiting) guestXy else linkXy) }.ifBlank { "https://www.goofish.com/" }
         // 有商品链接就开那一件，没有就用店铺首页链接（样例展示用的就是这种）
         if (!openWebPage(u, if (link.isBlank()) "闲鱼 · 店铺首页" else "闲鱼 · 这件商品")) {
             // 兜底：退回浮板手机面板（只能看，不能点）
