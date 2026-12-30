@@ -107,7 +107,7 @@ private val DRESS_WORDS = listOf(
 )
 // 拼装人偶/手办这类小件实物：后台没填尺寸时按 0.60 米算
 private val DOLL_WORDS = listOf("人偶", "拼装", "娃娃", "手办", "关节")
-private const val DEFAULT_SHOP_NAME = "乐玩XR"
+private const val DEFAULT_SHOP_NAME = "乐逛XR"
 /** 手动拧/拖动模型后，暂停自动旋转的宽限毫秒数，松手超过这个时间再继续自转 */
 private const val MANUAL_GRACE_MS = 3000L
 
@@ -1330,9 +1330,9 @@ fun ShopWindow() {
     var addSlot by remember { mutableIntStateOf(0) }
     val prefs = remember { context.getSharedPreferences("shop", Context.MODE_PRIVATE) }
     var shopName by remember {
-        // 默认店名「乐玩XR」；老装机里存的旧名（文竹的虚拟小铺 / 乐铺XR / 乐铺空间小店）自动升级成新名
+        // 默认店名「乐逛XR」；老装机里存的旧名（文竹的虚拟小铺 / 乐铺XR / 乐铺空间小店 / 乐玩XR）自动升级成新名
         val saved = prefs.getString("shop_name", DEFAULT_SHOP_NAME) ?: DEFAULT_SHOP_NAME
-        mutableStateOf(if (saved == "文竹的虚拟小铺" || saved == "乐铺XR" || saved == "乐铺空间小店") DEFAULT_SHOP_NAME else saved)
+        mutableStateOf(if (saved == "文竹的虚拟小铺" || saved == "乐铺XR" || saved == "乐铺空间小店" || saved == "乐玩XR") DEFAULT_SHOP_NAME else saved)
     }
     var linkXy by remember { mutableStateOf(prefs.getString("link_xianyu", "") ?: "") }
     var linkBl by remember { mutableStateOf(prefs.getString("link_bili", "") ?: "") }

@@ -1,13 +1,13 @@
-# 乐玩XR · 头显版（PICO 空间购物店）
+# 乐逛XR · 头显版（PICO 空间购物店）
 
-![乐玩XR 宣传图](docs/screenshots/00-poster.jpg)
+![乐逛XR 宣传图](docs/screenshots/00-poster.jpg)
 
 在 PICO 头显里开的 VR 小店：人偶站在你面前，头上挂价签，右前方是商品信息卡，
 手机上那一套「闲鱼 / B站小店」的卖货入口都在卡片里，点一下就能开网页去下单。
 
 ## 这是什么
 
-- 平台：PICO OS 6.x（Android 16），包名 `com.itemshop.app`，应用名「乐玩XR」
+- 平台：PICO OS 6.x（Android 16），包名 `com.itemshop.app`，应用名「乐逛XR」
 - 空间模式：Stage（纯空间，不要窗口底板），人偶站在真实房间里
 - 模型：VRM 1.0（可掰关节、手放下来的休息姿势），另有 glb/obj/fbx/ply/泼溅格式支持
 - 商品来自你的店：开店时把 `shop.json`（店名、闲鱼链接、B站链接）和 `catalog.json`（商品清单）
