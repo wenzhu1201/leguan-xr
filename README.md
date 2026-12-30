@@ -1,5 +1,7 @@
 # 乐铺XR · 头显版（PICO 空间购物店）
 
+![乐铺XR 宣传图](docs/screenshots/00-poster.jpg)
+
 在 PICO 头显里开的 VR 小店：人偶站在你面前，头上挂价签，右前方是商品信息卡，
 手机上那一套「闲鱼 / B站小店」的卖货入口都在卡片里，点一下就能开网页去下单。
 
@@ -47,3 +49,17 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 电脑端「乐铺PC」当主机时，头显点「进别人的店」会看到 `店名 · 电脑 · 公网` 的房间，点进去就拉取电脑上的商品。
 电脑端在另一个仓库：`lepu-pc`。
+
+## 界面截图
+
+在 PICO 头显里，人形商品站在你面前、价签挂头顶，右侧是信息卡：
+
+| 青蛇 · 竹竹手作 | 套餐演示（一碗两碟） |
+| --- | --- |
+| ![青蛇](docs/screenshots/01-qingshe.jpg) | ![套餐](docs/screenshots/02-taocan.jpg) |
+
+| 服装展示 | 关节人偶 · 可拼装 |
+| --- | --- |
+| ![服装展示](docs/screenshots/03-clothing.jpg) | ![关节人偶](docs/screenshots/04-doll.jpg) |
+
+![布艺沙发](docs/screenshots/05-sofa.jpg)
