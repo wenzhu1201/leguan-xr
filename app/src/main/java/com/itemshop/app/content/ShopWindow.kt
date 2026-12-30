@@ -1118,7 +1118,7 @@ fun ShopWindow() {
     var rooms by remember { mutableStateOf<List<HostInfo>>(emptyList()) }
     // 「进别人的店」列表开着没（面板上是一列店名按钮）
     var roomsOpen by remember { mutableStateOf(false) }
-    // 「组套」：把同一套的几件模型（超人 + 蝙蝠侠这种）选出来，一起并排摆成一个造型，存成一条组合商品
+    // 「组套」：把同一套的几件模型（同套的几件）选出来，一起并排摆成一个造型，存成一条组合商品
     var groupOpen by remember { mutableStateOf(false) }
     val groupSel = remember { mutableStateListOf<Rec>() }
     var groupPage by remember { mutableIntStateOf(0) }
@@ -3074,7 +3074,7 @@ fun ShopWindow() {
             BKey("blItem", 230f, 268f, 222f, 46f, "B站 · 这件商品"),
             BKey("flip", 8f, 318f, 116f, 42f, "掉头 180°"),
             BKey("asm", 132f, 318f, 110f, 42f, "拼装模型"),
-            // 组套：把同一套的几件模型（超人 + 蝙蝠侠）并排摆成一个造型，存成一条组合商品
+            // 组套：把同一套的几件模型（同套的几件）并排摆成一个造型，存成一条组合商品
             BKey("group", 250f, 318f, 110f, 42f, "🧩 组套", tone = 1),
             BKey("add", 8f, 364f, 108f, 46f, "＋ 添加"),
             // 下架 ≠ 删除：只把商品收起来（留在软件里，随时在店主后台上架），文件一个不动
