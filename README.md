@@ -19,18 +19,6 @@
 - 网页面板：内嵌可登录的闲鱼页面，可上下滚动、可前后移动
 - 进店先选坐姿 / 站姿，再加载商品与右侧信息卡；预览尺寸与实际大小（人形 1:1 等身）可一键切换
 
-## 两个版本
-
-| 版本 | applicationId | 应用名 | 商品 |
-| --- | --- | --- | --- |
-| 普通版 | `com.itemshop.app` | 乐铺XR | 6 件 |
-| 特别版 | `com.itemshop.app2` | 乐铺XR 特别版 | 8 件（额外含蝙蝠侠、超人两个等身人形模型） |
-
-两版包名不同，可在同一台头显共存。本仓库按普通版提交源码；出特别版时把
-`app/build.gradle.kts` 的 `applicationId` 改成 `com.itemshop.app2`、`strings.xml` 的
-`app_name` 改成「乐铺XR 特别版」，并在 `assets/samples/index.json` 里追加 `batman`、`superman` 两条
-（`human: true`，按人形摆）。
-
 ## 界面
 
 2026-12-30 起界面按 PICO Space Pro 的观感重做：浅色毛玻璃面板（24dp 圆角 + 1dp 描边）、
