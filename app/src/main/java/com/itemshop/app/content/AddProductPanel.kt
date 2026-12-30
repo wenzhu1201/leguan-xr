@@ -30,12 +30,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 
-/** 支持的模型：常规网格模型 + 高斯泼溅（3DGS） */
-private val MESH_EXTS = listOf("glb", "gltf", "obj", "fbx", "vrm")
+/** 支持的模型：常规网格模型 + 高斯泼溅（3DGS）+ 音频（mp3 等）+ 图片（jpg/png 等，立成照片牌） */
+private val MESH_EXTS = listOf("glb", "gltf", "obj", "fbx", "stl", "usdz", "vrm")
 val SPLAT_EXTS = listOf("ply", "spz", "spz4", "sog")
-private val MODEL_EXTS = MESH_EXTS + SPLAT_EXTS
+val AUDIO_EXTS = listOf("mp3", "wav", "m4a", "aac", "ogg")
+val IMAGE_EXTS = listOf("jpg", "jpeg", "png", "webp", "bmp")
+private val MODEL_EXTS = MESH_EXTS + SPLAT_EXTS + AUDIO_EXTS + IMAGE_EXTS
 
 fun isSplatFile(f: File): Boolean = SPLAT_EXTS.any { f.extension.equals(it, true) }
+
+/** 声音商品：mp3/wav 等音频文件 */
+fun isAudioFile(f: File): Boolean = AUDIO_EXTS.any { f.extension.equals(it, true) }
+
+/** 图片商品：jpg/png 等，头显里立成一张照片牌 */
+fun isImageFile(f: File): Boolean = IMAGE_EXTS.any { f.extension.equals(it, true) }
 
 /** 列出可上传的模型文件（应用私有目录 models/ 与 shop/，外加头显里常见的下载/图片目录） */
 fun listModelFiles(ctx: Context): List<File> {
@@ -52,10 +60,13 @@ fun listModelFiles(ctx: Context): List<File> {
         .sortedBy { it.name.lowercase() }
 }
 
+/** 音频文件（给商品配语音介绍用） */
+fun listAudioFiles(ctx: Context): List<File> = listModelFiles(ctx).filter { isAudioFile(it) }
+
 @Composable
 fun AddProductPanel(
     files: List<File>,
-    onAdd: (name: String, price: String, desc: String, link: String, file: File) -> Unit,
+    onAdd: (name: String, price: String, desc: String, link: String, file: File?, audio: String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -63,6 +74,7 @@ fun AddProductPanel(
     var price by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
+    var audio by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<File?>(null) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -101,9 +113,15 @@ fun AddProductPanel(
             onValueChange = { link = it },
             hint = "https://www.goofish.com/item?id=xxxx",
         )
+        Field(
+            label = "语音介绍音频（可选：mp3 网址或路径；不填就用上面文字合成语音）",
+            value = audio,
+            onValueChange = { audio = it },
+            hint = "https://…/intro.mp3",
+        )
 
         BasicText(
-            text = "选择模型文件 · 支持 glb/gltf/obj/fbx 与高斯泼溅 ply/spz/spz4/sog",
+            text = "选择文件 · 模型 glb/gltf/obj/fbx/stl/usdz/vrm、泼溅 ply/spz、声音 mp3/wav，或图片 jpg/png。没有文件？填商品名＋链接也能直接上架（链接商品）",
             style = TextStyle(color = Color(0xFF9BB0C9), fontSize = 16.sp),
         )
         Column(
@@ -136,7 +154,12 @@ fun AddProductPanel(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     BasicText(
-                        text = if (isSplatFile(f)) "◈ ${f.name}（高斯泼溅）" else f.name,
+                        text = when {
+                            isSplatFile(f) -> "◈ ${f.name}（高斯泼溅）"
+                            isAudioFile(f) -> "♪ ${f.name}（声音商品）"
+                            isImageFile(f) -> "🖼 ${f.name}（图片商品）"
+                            else -> f.name
+                        },
                         style = TextStyle(
                             color = if (on) Color(0xFF8CF0CE) else Color(0xFFCBD8E6),
                             fontSize = 18.sp,
@@ -147,7 +170,8 @@ fun AddProductPanel(
             }
         }
 
-        val canAdd = picked != null
+        // 有文件、或填了商品名、或填了链接，都能上架（只填名字也行，先立个牌，链接以后补）
+        val canAdd = picked != null || name.isNotBlank() || link.isNotBlank()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -157,11 +181,11 @@ fun AddProductPanel(
                     RoundedCornerShape(36.dp),
                 )
                 .clickable(enabled = canAdd) {
-                    val f = picked ?: return@clickable
-                    val n = name.ifBlank { f.nameWithoutExtension }
+                    val f = picked
+                    val n = name.ifBlank { f?.nameWithoutExtension ?: "链接商品" }
                     val p = price.ifBlank { "面议" }
-                    val de = desc.ifBlank { "新上架的展品 · ${f.name}" }
-                    onAdd(n, p, de, link.trim(), f)
+                    val de = desc.ifBlank { "新上架的展品 · ${f?.name ?: "链接商品"}" }
+                    onAdd(n, p, de, link.trim(), f, audio.trim())
                     onClose()
                 },
             contentAlignment = Alignment.Center,

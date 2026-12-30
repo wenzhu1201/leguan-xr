@@ -73,10 +73,13 @@ object GlobalRooms {
         raw.lineSequence().forEach { line ->
             val s = line.trim()
             if (s.isEmpty() || !s.startsWith("{")) return@forEach
-            val msg = org.json.JSONObject(s).optString("message", "")
+            val env = runCatching { org.json.JSONObject(s) }.getOrNull() ?: return@forEach
+            val msg = env.optString("message", "")
             if (!msg.startsWith("{")) return@forEach
             val o = runCatching { org.json.JSONObject(msg) }.getOrNull() ?: return@forEach
-            val ts = o.optLong("ts", 0L)
+            // 用公告栏服务器的时间判断新鲜度：各家设备本地时钟差几分钟也不会把人误判成"已关店"
+            val srv = env.optLong("time", 0L) * 1000L
+            val ts = if (srv > 0) srv else o.optLong("ts", 0L)
             if (now - ts > FRESH_MS) return@forEach
             val ip = o.optString("ip", "")
             val port = o.optInt("port", SHOP_HTTP_PORT)
@@ -94,6 +97,14 @@ object GlobalRooms {
 
     /** IPv6 地址放进 URL 要加方括号 */
     fun hostForUrl(ip: String): String = if (ip.contains(':')) "[$ip]" else ip
+
+    /** 是不是局域网地址：这种地址只有在同一个 WiFi 里才连得上，标成"公网"会骗人 */
+    fun isLanIp(ip: String): Boolean {
+        val a = ip.substringBefore('.').toIntOrNull() ?: return false
+        val b = ip.split(".").getOrNull(1)?.toIntOrNull() ?: return false
+        return a == 10 || a == 127 || (a == 192 && b == 168) ||
+            (a == 172 && b in 16..31) || (a == 169 && b == 254)
+    }
 
     /** 家里路由器开了 UPnP 就自动开个端口，外面的人才能连进来（失败就算了） */
     fun tryUpnpMapping(port: Int, localIp: String) {

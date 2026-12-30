@@ -10,6 +10,10 @@ data class ProductInfo(
     var price: String = "¥ --",
     val desc: String = "走到商品旁边，点一下它，这里就会显示名字、价格和介绍。",
     var link: String = "",
+    /** 商品自带的语音介绍文件（mp3 等）；为空就用文字语音合成 */
+    val audio: String = "",
+    /** 「语音介绍」专用音频（intro.wav）；有它就优先播它，没有才退回 audio / 文字合成 */
+    val intro: String = "",
 )
 
 /** 店铺状态：价签内容 + 装修选择，3D 场景和 2D 面板共用 */

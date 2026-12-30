@@ -17,6 +17,32 @@
 - 商品卡片：上一件 / 下一件、改价、改这件自己的闲鱼链接、加购、语音留言
 - 手持把玩：抓住人偶可以放大缩小、翻转
 - 网页面板：内嵌可登录的闲鱼页面，可上下滚动、可前后移动
+- 进店先选坐姿 / 站姿，再加载商品与右侧信息卡；预览尺寸与实际大小（人形 1:1 等身）可一键切换
+
+## 两个版本
+
+| 版本 | applicationId | 应用名 | 商品 |
+| --- | --- | --- | --- |
+| 普通版 | `com.itemshop.app` | 乐铺XR | 6 件 |
+| 特别版 | `com.itemshop.app2` | 乐铺XR 特别版 | 8 件（额外含蝙蝠侠、超人两个等身人形模型） |
+
+两版包名不同，可在同一台头显共存。本仓库按普通版提交源码；出特别版时把
+`app/build.gradle.kts` 的 `applicationId` 改成 `com.itemshop.app2`、`strings.xml` 的
+`app_name` 改成「乐铺XR 特别版」，并在 `assets/samples/index.json` 里追加 `batman`、`superman` 两条
+（`human: true`，按人形摆）。
+
+## 界面
+
+2026-12-30 起界面按 PICO Space Pro 的观感重做：浅色毛玻璃面板（24dp 圆角 + 1dp 描边）、
+蓝色（`#2D6BFF`）主按钮、胶囊形按键、注视高亮，价签改成白底深字。
+面板与按键位置见 `Board.kt`（`BKey` 表）与 `ShopWindow.kt`（`pagerPanel` / `infoPanel` / `pickPanel`）。
+
+## 摆位规则（`ShopWindow.kt`）
+
+- 坐姿视高 1.20 m、站姿 1.62 m；桌面高度 0.75 m；商品统一"顶齐眼下 0.08 m"
+- 家具类预览退到 1.90 m，保证整件完整入画
+- 关节人偶这类可拼装商品横向排开，每件按自身长度垂直居中，一眼看出待拼装
+- 人形（VRM / 等身模型）切"实际大小"时按 1.66 m 身高、站到用户正前方居中，不遮挡右侧信息卡
 
 ## 编译
 
@@ -26,6 +52,8 @@
 gradlew.bat assembleDebug
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
+
+`assets/`（模型与商品清单，约 170 MB）不进仓库，见 `.gitignore`；本机放在工程目录下即可编译。
 
 ## 和电脑端的关系
 
