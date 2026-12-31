@@ -3073,6 +3073,8 @@ fun ShopWindow() {
             BKey("asm", 132f, 318f, 110f, 42f, "拼装模型"),
             // 组套：把同一套的几件模型（同套的几件）并排摆成一个造型，存成一条组合商品
             BKey("group", 250f, 318f, 110f, 42f, "🧩 组套", tone = 1),
+            // 「退出」：直接关掉应用，不用摘头显去摸系统键
+            BKey("quitApp", 360f, 318f, 92f, 42f, "⏻ 退出", tone = 3),
             BKey("add", 8f, 364f, 108f, 46f, "＋ 添加"),
             // 下架 ≠ 删除：只把商品收起来（留在软件里，随时在店主后台上架），文件一个不动
             BKey("pub", 124f, 364f, 108f, 46f, "⬇ 下架这件", tone = 3),
@@ -3088,12 +3090,14 @@ fun ShopWindow() {
             BKey("cardNear", 356f, 364f, 52f, 46f, "⇤ 拉近", tone = 2),
             BKey("cardFar", 412f, 364f, 40f, 46f, "⇥", tone = 2),
             if (visiting) {
-                BKey("backMine", 8f, 420f, 456f, 48f, "‹ 回自己的店", tone = 3)
+                BKey("backMine", 8f, 420f, 340f, 48f, "‹ 回自己的店", tone = 3)
             } else if (rooms.isNotEmpty()) {
-                BKey("visit", 8f, 420f, 456f, 48f, "🌐 进别人的店（找到 ${rooms.size} 家）", tone = 1)
+                BKey("visit", 8f, 420f, 340f, 48f, "🌐 进别人的店（${rooms.size} 家）", tone = 1)
             } else {
-                BKey("visit", 8f, 420f, 456f, 48f, "🌐 进别人的店 · 找店", tone = 1)
+                BKey("visit", 8f, 420f, 340f, 48f, "🌐 进别人的店 · 找店", tone = 1)
             },
+            // 「最小化」：把店收到后台、回到 PICO 主界面；任务不杀，点图标就回店里
+            BKey("minApp", 348f, 420f, 104f, 48f, "— 最小化", tone = 2),
         )
     }
 
@@ -4194,6 +4198,39 @@ fun ShopWindow() {
                                     "backMine" -> { roomsOpen = false; backToMine() }
                                     "spinOn" -> tg?.let { startSpin(it) }
                                     "spinOff" -> tg?.let { stopSpin(it) }
+                                    // 面板上的「退出」：先停语音，再把应用关干净
+                                    "quitApp" -> {
+                                        Log.i(TAG, "面板键：退出应用")
+                                        runCatching { VoiceIntro.stop() }
+                                        lanMsg = "正在退出…"
+                                        val act = context as? android.app.Activity
+                                        if (act != null) {
+                                            runCatching { act.finishAffinity() }
+                                            // 空间应用有时候 finish 完还挂在后台，再补一刀真退出
+                                            runCatching {
+                                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                                    runCatching { android.os.Process.killProcess(android.os.Process.myPid()) }
+                                                }, 500)
+                                            }
+                                        }
+                                    }
+                                    // 面板上的「最小化」：把店收到后台，回到 PICO 主界面，任务还留着
+                                    "minApp" -> {
+                                        Log.i(TAG, "面板键：最小化到 PICO 主界面")
+                                        runCatching { VoiceIntro.stop() }
+                                        val act = context as? android.app.Activity
+                                        val ok = runCatching { act?.moveTaskToBack(true) }.getOrNull() == true
+                                        if (!ok) {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_MAIN)
+                                                        .addCategory(Intent.CATEGORY_HOME)
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                )
+                                            }
+                                        }
+                                        lanMsg = "已最小化：回到 PICO 主界面，店还开着"
+                                    }
                                 }
                                 return
     }

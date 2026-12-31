@@ -63,3 +63,9 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 | ![服装展示](docs/screenshots/03-clothing.jpg) | ![关节人偶](docs/screenshots/04-doll.jpg) |
 
 ![布艺沙发](docs/screenshots/05-sofa.jpg)
+## 这一版（v1.0.1）
+
+- 工程改为 PICO CLI 官方 stage 模板（`pico-cli project create --sdk-type spatial --template stage` 生成，SDK 6.3.4），业务代码整份迁入
+- 面板第一屏右侧新增「⏻ 退出」：点一下停语音并关掉应用
+- 面板底部新增「— 最小化」：把店收到后台、回到 PICO 主界面，任务不杀，点图标就回店里
+- 商品仍是 5 件（青蛇 / 套餐 / 服装展示 / 关节人偶 / 布艺沙发），千鸟格大衣、蝙蝠侠、超人不在包里

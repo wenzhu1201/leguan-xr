@@ -27,6 +27,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "itemshop"
+rootProject.name = "leguangxr"
 
 include(":app")

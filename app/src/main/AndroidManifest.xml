@@ -42,6 +42,14 @@
 
         </activity>
 
+        <activity
+            android:name=".platform.WebActivity"
+            android:exported="false"
+            android:label="店铺网页"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
         <meta-data android:name="icon.3d.list" android:resource="@array/icon_3d_list" />
         <meta-data android:name="icon.sdf.list" android:resource="@array/icon_sdf_list" />
     </application>
